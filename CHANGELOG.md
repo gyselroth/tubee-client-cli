@@ -1,3 +1,10 @@
+## 1.3.2
+**Maintainer**: Sandro Aebischer <aebischer@gyselroth.com>\
+**Date**: Tue Dec 22 13:00:00 CEST 2026
+
+### Feature
+* Added option "trustServerCertificate" to SqlSrvUsersEndpoint
+
 ## 1.3.1
 **Maintainer**: Sandro Aebischer <aebischer@gyselroth.com>\
 **Date**: Wed Dec 11 12:00:00 CEST 2024
