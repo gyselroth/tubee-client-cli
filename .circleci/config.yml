@@ -102,7 +102,7 @@ jobs:
 
   build_osx:
     macos:
-      xcode: 16.3.0
+      xcode: 16.4.0
     resource_class: m4pro.medium
 
     working_directory: *workspace_root
