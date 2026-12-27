@@ -1,4 +1,5 @@
 import { Command } from 'commandpost';
+import type { Request, Response } from 'request';
 import { GetOptions, GetArgs } from '../operations/get';
 import TubeeClient from '../tubee.client';
 const yaml = require('js-yaml');
@@ -283,59 +284,57 @@ export default abstract class AbstractGet extends AbstractOperation {
   }
 
   /**
+   * The SDK returns a raw request for streams, without its usual HTTP status check.
+   */
+  protected onStreamResponse(request: Request, render: () => void) {
+    request.once('error', (error) => {
+      console.error(error.message);
+      process.exitCode = 1;
+    });
+    request.once('response', ({ statusCode, statusMessage }: Response) => {
+      if (statusCode >= 200 && statusCode < 300) {
+        render();
+        return;
+      }
+
+      process.exitCode = 1;
+      const chunks: Buffer[] = [];
+      let size = 0;
+      request.on('data', (chunk) => {
+        // Only buffer small error bodies, even if a gateway sends a large page.
+        size += Buffer.byteLength(chunk);
+        if (size <= 64 * 1024) {
+          chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+        }
+      });
+      request.once('end', () => {
+        let message = statusMessage;
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString());
+          message = body.message || body.error || message;
+        } catch {
+          // Gateways may return an empty or non-JSON error page.
+        }
+        console.error(`HTTP ${statusCode}: ${message}`);
+      });
+    });
+  }
+
+  /**
    * Display stream
    */
   public async streamObjects(request, opts, fields = ['Name', 'Version', 'Changed', 'Created'], callback = null) {
-    var config = tableConfig;
-    config.columnCount = fields.length;
-
-    if (!opts.output[0] || opts.output[0] === 'list') {
-      var stream = createStream(config);
-      stream.write(fields.map((x) => colors.bold(x)));
-    }
-
-    if (callback === null) {
-      callback = (resource) => {
-        return [
-          resource.name,
-          resource.version,
-          moment(resource.changed).fromNow(),
-          moment(resource.created).fromNow(),
-        ];
-      };
-    }
-
-    var that = this;
-    request.pipe(JSONStream.parse('*')).pipe(
-      es.mapSync(function (data) {
-        if (data.kind === 'StreamError') {
-          console.log(data);
-          process.exit();
-        }
-
-        switch (opts.output[0]) {
-          case 'json':
-            console.log(JSON.stringify(data, null, 2));
-            break;
-          case 'yaml':
-            console.log(yaml.dump(data));
-            console.log('---');
-            break;
-          case 'log':
-            that.drawLogLine(data, opts);
-            break;
-          case 'list':
-          default:
-            stream.write(callback(data));
-        }
-      }),
-    );
+    this.onStreamResponse(request, () => this.displayStream(request, opts, fields, callback, false));
   }
 
   /**
    * Realtime updates
    */
   public async watchObjects(request, opts, fields = ['Name', 'Version', 'Changed', 'Created'], callback = null) {
+    this.onStreamResponse(request, () => this.displayStream(request, opts, fields, callback, true));
+  }
+
+  private displayStream(request, opts, fields, callback, watch: boolean) {
     var config = tableConfig;
     config.columnCount = fields.length;
 
@@ -358,7 +357,8 @@ export default abstract class AbstractGet extends AbstractOperation {
     var that = this;
     request.pipe(JSONStream.parse('*')).pipe(
       es.mapSync(function (data) {
-        if (data[1].kind === 'StreamError') {
+        const resource = watch ? data[1] : data;
+        if (resource.kind === 'StreamError') {
           console.log(data);
           process.exit();
         }
@@ -372,11 +372,11 @@ export default abstract class AbstractGet extends AbstractOperation {
             console.log('---');
             break;
           case 'log':
-            that.drawLogLine(data[1], opts);
+            that.drawLogLine(resource, opts);
             break;
           case 'list':
           default:
-            stream.write(callback(data[1]));
+            stream.write(callback(resource));
         }
       }),
     );

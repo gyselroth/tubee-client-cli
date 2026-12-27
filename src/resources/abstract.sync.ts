@@ -60,22 +60,24 @@ export default abstract class AbstractSync extends AbstractGet {
       false,
       true,
     );
-    processUpdates.pipe(JSONStream.parse('*')).pipe(
-      es.mapSync(function (data) {
-        process.stdout.write(
-          util.format(
-            '%s process %s is now %s\n',
-            new Date().toISOString(),
-            result.body.id,
-            ProcessGet.colorize(data[1].status),
-          ),
-        );
+    this.onStreamResponse(processUpdates, () => {
+      processUpdates.pipe(JSONStream.parse('*')).pipe(
+        es.mapSync(function (data) {
+          process.stdout.write(
+            util.format(
+              '%s process %s is now %s\n',
+              new Date().toISOString(),
+              result.body.id,
+              ProcessGet.colorize(data[1].status),
+            ),
+          );
 
-        if (data[1].status.code > 2) {
-          process.exit();
-        }
-      }),
-    );
+          if (data[1].status.code > 2) {
+            process.exit();
+          }
+        }),
+      );
+    });
 
     if (opts.follow || opts.trace) {
       if (opts.output.length === 0) {
