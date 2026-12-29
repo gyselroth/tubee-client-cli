@@ -54,12 +54,14 @@ export default class Login {
 
         if (opts.password[0]) {
           password = opts.password[0];
-          keytar.setPassword('tubee', contextName, opts.password[0]);
         }
 
         if (opts.prompt) {
           password = await prompt('Enter password: ', { method: 'hide' });
-          keytar.setPassword('tubee', context.username || 'admin', password);
+        }
+
+        if (password !== undefined) {
+          await keytar.setPassword('tubee', contextName, password);
         }
 
         if (opts.server[0]) {
