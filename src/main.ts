@@ -8,9 +8,10 @@ import Explain from './operations/explain';
 import Sync from './operations/sync';
 import Apply from './operations/apply';
 import Rollback from './operations/rollback';
+import Completion from './operations/completion';
 import TubeeClient from './tubee.client';
 
-const map = [Login, Get, Create, Edit, Explain, Delete, Sync, Apply, Rollback];
+const map = [Login, Get, Create, Edit, Explain, Delete, Sync, Apply, Rollback, Completion];
 
 export interface RootOptions {
   config: string;
